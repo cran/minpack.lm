@@ -1,0 +1,277 @@
+---
+title: "Validation of minpack.lm"
+subtitle: "NIST certified results, agreement with nls(), and bounded fits"
+output:
+  rmarkdown::html_vignette:
+    toc: true
+vignette: >
+  %\VignetteIndexEntry{Validation of minpack.lm}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(echo = FALSE, message = FALSE, warning = FALSE, comment = "")
+library(minpack.lm)
+source(system.file("NIST", "read_strd.R", package = "minpack.lm"))
+files <- list.files(system.file("NIST", package = "minpack.lm"), "\\.dat$", full.names = TRUE)
+P <- lapply(files, read_strd)
+names(P) <- vapply(P, `[[`, "", "name")
+ord <- order(match(sapply(P, `[[`, "difficulty"), c("Lower", "Average", "Higher")), names(P))
+P <- P[ord]
+
+## run a fit, collecting warnings instead of printing them
+quiet <- function(expr) {
+  w <- character()
+  val <- withCallingHandlers(tryCatch(expr, error = function(e) NULL),
+                             warning = function(x) { w <<- c(w, conditionMessage(x))
+                                                     invokeRestart("muffleWarning") })
+  list(value = val, warned = length(w) > 0)
+}
+ok <- function(x) ifelse(x, "&#10003;", "&#10007;")
+fmt <- function(x, d = 1) ifelse(is.na(x), "-", formatC(x, format = "f", digits = d))
+```
+
+This document is generated when the package is built, by running the same
+validation as the package's test suite (`tests/` in the package sources) on the
+machine that builds it. It was produced with **minpack.lm
+`r packageDescription("minpack.lm")$Version`** on `r R.version.string`
+(`r R.version$platform`).
+
+Accuracy is given as the **log relative error** (LRE) used by NIST: the number
+of correct significant digits of an estimate *e* compared with the certified
+value *c*, $\mathrm{LRE} = -\log_{10}(|e - c| / |c|)$, capped at 15.
+
+## 1. NIST StRD nonlinear regression problems
+
+The [NIST Statistical Reference Datasets](https://www.itl.nist.gov/div898/strd/nls/nls_main.shtml)
+contain 26 nonlinear least-squares problems of lower, average and higher
+difficulty, each with two starting vectors ("start 1" far from the solution,
+"start 2" closer), and certified values for the parameters, their standard
+errors and the residual sum of squares (RSS), computed in 128-bit arithmetic.
+The original NIST files are installed with the package
+(`system.file("NIST", package = "minpack.lm")`); models, starting values and
+certified results are read directly from them.
+
+Each problem is fitted with `nlsLM()` **with the recommended settings for
+difficult problems** (`?nls.lm.control`), from both starting vectors:
+
+```{r recommended}
+recommended <- function(np) nls.lm.control(ftol = 1e-10, ptol = 1e-10, maxiter = 1000,
+                                           maxfev = 1000 * (np + 1))
+```
+ The table gives the smallest LRE over all parameters, over
+all standard errors (from `summary()`), and the LRE of the RSS.
+
+```{r nist}
+nist <- do.call(rbind, lapply(P, function(p) do.call(rbind, lapply(1:2, function(s) {
+  r <- quiet(nlsLM(p$formula, data = p$data, start = as.list(p$start[[s]]),
+                   control = recommended(length(p$certified))))
+  f <- r$value; pn <- names(p$certified)
+  if (is.null(f)) return(data.frame(problem = p$name, start = s, coef = NA, se = NA, rss = NA,
+                                    iter = NA, conv = FALSE, warned = TRUE))
+  data.frame(problem = p$name, start = s,
+             coef = min(LRE(coef(f)[pn], p$certified)),
+             se   = min(LRE(summary(f)$coefficients[pn, 2], p$certifiedSE)),
+             rss  = LRE(deviance(f), p$rss),
+             iter = f$convInfo$finIter, conv = f$convInfo$isConv, warned = r$warned)
+}))))
+tab <- do.call(rbind, lapply(P, function(p) {
+  a <- nist[nist$problem == p$name & nist$start == 1, ]
+  b <- nist[nist$problem == p$name & nist$start == 2, ]
+  data.frame(Problem = p$name, Difficulty = p$difficulty, n = nrow(p$data),
+             p = length(p$certified),
+             `coef 1` = fmt(a$coef), `SE 1` = fmt(a$se), `RSS 1` = fmt(a$rss), `iter 1` = a$iter,
+             `coef 2` = fmt(b$coef), `SE 2` = fmt(b$se), `RSS 2` = fmt(b$rss), `iter 2` = b$iter,
+             check.names = FALSE)
+}))
+nsolved <- sum(nist$coef >= 4, na.rm = TRUE)
+knitr::kable(tab, row.names = FALSE, align = "llrrrrrrrrrr",
+             caption = "LRE (correct digits) of parameters, standard errors and RSS, and iterations, from start 1 and start 2")
+```
+
+**Result:** `r nsolved` of 52 fits reproduce all certified parameters to at least
+4 significant digits (smallest: `r fmt(min(nist$coef, na.rm = TRUE))`), the
+standard errors to at least `r fmt(min(nist$se[nist$problem != "Lanczos1"], na.rm = TRUE))`
+digits and the RSS to at least
+`r fmt(min(nist$rss[nist$problem != "Lanczos1"], na.rm = TRUE))` digits
+(Lanczos1 excluded: its data are exact, with certified RSS
+`r format(signif(P$Lanczos1$rss, 2), scientific = TRUE)`, so standard errors and RSS are at the level of
+rounding error). `r sum(nist$warned)` fit(s) gave a warning.
+
+### Default and recommended control settings
+
+The defaults of `nls.lm.control()` are those of MINPACK (and of all versions of
+the package). They are kept for backward compatibility, but stop many hard
+problems too early:
+
+```{r defaults}
+legacy <- function(np) nls.lm.control(ftol = sqrt(.Machine$double.eps), ptol = sqrt(.Machine$double.eps),
+                                      maxiter = 50, maxfev = 100 * (np + 1))
+old <- do.call(rbind, lapply(P, function(p) do.call(rbind, lapply(1:2, function(s) {
+  r <- quiet(nlsLM(p$formula, data = p$data, start = as.list(p$start[[s]]),
+                   control = legacy(length(p$certified))))
+  lc <- if (is.null(r$value)) NA else min(LRE(coef(r$value)[names(p$certified)], p$certified))
+  data.frame(coef = lc, warned = r$warned)
+}))))
+knitr::kable(data.frame(
+  Settings = c("default: ftol = ptol = 1.5e-8, maxiter = 50, maxfev = 100 (p+1)",
+               "recommended: ftol = ptol = 1e-10, maxiter = 1000, maxfev = 1000 (p+1)"),
+  `>= 4 digits` = c(sum(old$coef >= 4, na.rm = TRUE), nsolved),
+  `2-4 digits` = c(sum(old$coef >= 2 & old$coef < 4, na.rm = TRUE), sum(nist$coef >= 2 & nist$coef < 4, na.rm = TRUE)),
+  `< 2 digits` = c(sum(old$coef < 2 | is.na(old$coef)), sum(nist$coef < 2 | is.na(nist$coef))),
+  `inaccurate and not warned` = c(sum(old$coef < 2 & !old$warned, na.rm = TRUE), sum(nist$coef < 2 & !nist$warned, na.rm = TRUE)),
+  check.names = FALSE), caption = "Accuracy of the 52 NIST fits")
+```
+
+For difficult problems, or when a fit stops at `maxiter`/`maxfev`, the
+recommended settings should be used; see `?nls.lm.control`.
+
+## 2. Fits with bounds
+
+`nls.lm` enforces `lower`/`upper` by moving parameters onto the bounds. This
+can stop the iteration before the free parameters are optimal, and a parameter
+started on its upper bound cannot leave it (the forward finite-difference step
+is clamped). With the control element `legacy = FALSE` (new in version 1.3-1, e.g.
+`control = list(legacy = FALSE)`), `nlsLM()` refines
+such fits so that the free parameters are optimal given the bounded ones, and
+finite differences step backwards at an upper bound. The default
+`legacy = TRUE` keeps the results of earlier versions, on which other
+packages rely.
+
+To test this, every parameter of every NIST problem was given in turn a lower
+bound 10 % above its certified value, so that the certified solution is
+excluded and the bound must be active at the solution. The fit is started
+from the certified values (with the bounded parameter on its bound) and
+compared with `nls(algorithm = "port")`, which handles bounds with a different
+algorithm (PORT library). A correct result has an RSS no larger than port's.
+
+```{r bounds}
+ctl <- nls.lm.control(ftol = 1e-10, ptol = 1e-10, maxiter = 1000, maxfev = 1e5)
+bnd <- do.call(rbind, lapply(P, function(p) do.call(rbind, lapply(seq_along(p$certified), function(j) {
+  cv <- p$certified; lo <- rep(-Inf, length(cv)); lo[j] <- cv[j] + 0.1 * abs(cv[j])
+  st <- cv; st[j] <- lo[j]
+  a <- quiet(nlsLM(p$formula, data = p$data, start = as.list(st), lower = lo,
+                   control = c(ctl, legacy = FALSE)))$value
+  a0 <- quiet(nlsLM(p$formula, data = p$data, start = as.list(st), lower = lo, control = ctl))$value
+  b <- quiet(nls(p$formula, data = p$data, start = as.list(st), lower = lo, algorithm = "port",
+                 control = nls.control(maxiter = 1000, warnOnly = TRUE)))$value
+  data.frame(problem = p$name, j = j,
+             rel = if (is.null(a) || is.null(b)) NA else (deviance(a) - deviance(b)) / deviance(b),
+             rel0 = if (is.null(a0) || is.null(b)) NA else (deviance(a0) - deviance(b)) / deviance(b),
+             flagged = !is.null(a) && a$atBound[j] == "lower")
+}))))
+byp <- do.call(rbind, lapply(split(bnd, factor(bnd$problem, levels = names(P))), function(d)
+  data.frame(Problem = d$problem[1], `bounded fits` = nrow(d),
+             `RSS vs port (max. rel. difference)` = formatC(max(d$rel, na.rm = TRUE), format = "e", digits = 1),
+             `no worse than port` = paste0(sum(d$rel <= 1e-6, na.rm = TRUE), "/", nrow(d)),
+             `legacy: no worse` = paste0(sum(d$rel0 <= 1e-6, na.rm = TRUE), "/", nrow(d)),
+             `bound flagged` = paste0(sum(d$flagged), "/", nrow(d)), check.names = FALSE)))
+knitr::kable(byp, row.names = FALSE, align = "lrrrrr",
+             caption = "nlsLM(control = list(legacy = FALSE)) with an active lower bound compared with nls(algorithm = \"port\")")
+```
+
+**Result:** with `legacy = FALSE`, in `r sum(bnd$rel <= 1e-6, na.rm = TRUE)` of
+`r nrow(bnd)` bounded fits the RSS of `nlsLM()` is at most that of `port`
+(relative tolerance 10^-6^), and the bound is reported in `atBound` in
+`r sum(bnd$flagged)` cases. With the default `legacy = TRUE` (the algorithm of
+version 1.2-4), this holds in only `r sum(bnd$rel0 <= 1e-6, na.rm = TRUE)` fits;
+the RSS is up to `r formatC(max(bnd$rel0, na.rm = TRUE), format = "e", digits = 0)`
+times larger than port's. **For bounded fits, `legacy = FALSE` is recommended.**
+
+### Inference with a parameter on its bound
+
+By default, the inference of a bounded fit is computed as if all parameters
+were free (as in earlier versions); with `legacy = FALSE`, parameters on a bound
+are reported in `atBound`. With the control element `fixAtBound = TRUE` (which implies
+`legacy = FALSE`), a parameter that ends on a bound is treated
+as fixed: it gets no standard error and does not count as an estimated
+parameter. The result equals a fit in which the parameter is replaced by a
+constant:
+
+```{r pinned, echo = TRUE}
+Treated <- Puromycin[Puromycin$state == "treated", ]
+fit <- nlsLM(rate ~ Vm * conc/(K + conc), data = Treated,
+             start = list(Vm = 200, K = 0.1), lower = c(K = 0.08),
+             control = list(fixAtBound = TRUE))
+summary(fit)
+
+## the same model with K = 0.08 as a constant
+summary(nls(rate ~ Vm * conc/(0.08 + conc), data = Treated, start = list(Vm = 200)))$coefficients
+```
+
+## 3. Agreement with `nls()`
+
+`nlsLM()` returns objects of class `"nls"`, so the accessory functions of
+`nls()` apply. Each of them was applied to `nls()` and `nlsLM()` fits of five
+kinds of model, and the results compared (relative tolerance 10^-4^, as the
+Gauss-Newton and Levenberg-Marquardt iterations stop at slightly different
+points).
+
+```{r generics}
+Tr <- Puromycin[Puromycin$state == "treated", ]
+v <- rep(tapply(Tr$rate, Tr$conc, var), each = 2)
+T2 <- Tr; T2$rate[3] <- NA
+DN <- subset(DNase, Run == 1)
+cases <- list(
+  plain = list(formula = rate ~ Vm * conc/(K + conc), data = Tr, start = list(Vm = 200, K = .1)),
+  weighted = list(formula = rate ~ Vm * conc/(K + conc), data = Tr, start = list(Vm = 200, K = .1), weights = 1/v^2),
+  `na.exclude` = list(formula = rate ~ Vm * conc/(K + conc), data = T2, start = list(Vm = 200, K = .1), na.action = na.exclude),
+  selfStart = list(formula = density ~ SSlogis(log(conc), Asym, xmid, scal), data = DN),
+  `vector parameter` = list(formula = rate ~ Vm[state] * conc/(K + conc), data = Puromycin, start = list(Vm = c(200, 160), K = .05)))
+newd <- list(data.frame(conc = .3), data.frame(conc = .3), data.frame(conc = .3), data.frame(conc = 3),
+             data.frame(conc = .3, state = factor("treated", levels = levels(Puromycin$state))))
+gens <- list(coef = coef, vcov = vcov, deviance = deviance, df.residual = df.residual, fitted = fitted,
+             residuals = residuals, logLik = logLik, AIC = AIC, BIC = BIC, nobs = nobs, weights = weights,
+             predict = function(f) predict(f), `predict(newdata)` = NULL,
+             `summary (coefficients)` = function(f) summary(f)$coefficients,
+             `summary (sigma)` = function(f) summary(f)$sigma,
+             `summary (correlation)` = function(f) summary(f, correlation = TRUE)$correlation,
+             `confint (profile)` = function(f) confint(f), confint.default = confint.default,
+             profile = function(f) lapply(profile(f), function(z) range(z$tau)),
+             update = function(f) coef(update(f)))
+if (exists("hatvalues.nls", envir = asNamespace("stats"))) gens$hatvalues <- hatvalues
+grid <- sapply(seq_along(cases), function(i) {
+  cs <- cases[[i]]
+  a <- do.call(nls, cs); b <- do.call(nlsLM, cs)
+  sapply(names(gens), function(g) {
+    fun <- if (g == "predict(newdata)") function(f) predict(f, newdata = newd[[i]]) else gens[[g]]
+    err <- function(e) structure(conditionMessage(e), class = "fit_error")
+    ra <- tryCatch(suppressMessages(fun(a)), error = err)
+    rb <- tryCatch(suppressMessages(fun(b)), error = err)
+    !inherits(rb, "fit_error") &&
+      isTRUE(all.equal(unclass(ra), unclass(rb), tolerance = 1e-4, check.attributes = FALSE))
+  })
+})
+colnames(grid) <- names(cases)
+knitr::kable(data.frame(Function = rownames(grid), ok(grid), check.names = FALSE), row.names = FALSE,
+             align = c("l", rep("c", ncol(grid))),
+             caption = "&#10003;: nlsLM() result equals the nls() result")
+```
+
+**Result:** `r sum(grid)` of `r length(grid)` comparisons agree.
+
+## 4. Regression tests
+
+The test suite also contains one test for each bug fixed in version 1.3-1
+(listed in the package `NEWS`), tests of the low-level function `nls.lm()`
+and of the weighting helper `wfct()`. It runs with every `R CMD check`, on
+CRAN for all platforms.
+
+## Reproducing this report
+
+All code is in the vignette source,
+`system.file("doc", "validation.Rmd", package = "minpack.lm")`, and can be run
+on any machine. In particular the NIST problems can be fitted directly:
+
+```{r reproduce, echo = TRUE, eval = FALSE}
+source(system.file("NIST", "read_strd.R", package = "minpack.lm"))
+p <- read_strd(system.file("NIST", "MGH09.dat", package = "minpack.lm"))
+fit <- nlsLM(p$formula, data = p$data, start = as.list(p$start[[1]]))
+rbind(estimate = coef(fit), certified = p$certified)
+```
+
+```{r session}
+cat(sprintf("minpack.lm %s, %s, %s\n", packageDescription("minpack.lm")$Version, R.version.string, R.version$platform))
+cat("BLAS:", extSoftVersion()[["BLAS"]], "\n")
+```

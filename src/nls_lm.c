@@ -5,7 +5,7 @@
 OptStruct OS;
 
 SEXP nls_lm(SEXP par_arg, SEXP lower_arg, SEXP upper_arg, SEXP fn, SEXP jac, 
-	    SEXP control, SEXP rho)
+	    SEXP control, SEXP rho, SEXP fdupper_arg)
 {
     int     i, j;
     int     n, m, ldfjac;
@@ -169,7 +169,7 @@ SEXP nls_lm(SEXP par_arg, SEXP lower_arg, SEXP upper_arg, SEXP fn, SEXP jac,
                         &OS->ftol, &OS->ptol, &OS->gtol,
                         &maxfev, &OS->epsfcn, OS->diag, &mode,
                         &OS->factor, &npr, &info, &nfev, fjac, &ldfjac,
-                         ipvt, qtf, wa1, wa2, wa3, wa4);
+                         ipvt, qtf, wa1, wa2, wa3, wa4, REAL(fdupper_arg));
         strcpy(lmfun_name, "lmdif");
     }
     else {

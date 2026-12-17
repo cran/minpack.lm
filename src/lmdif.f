@@ -1,11 +1,11 @@
       subroutine lmdif(fcn,m,n,x,fvec,ftol,xtol,gtol,maxfev,epsfcn,
      *                 diag,mode,factor,nprint,info,nfev,fjac,ldfjac,
-     *                 ipvt,qtf,wa1,wa2,wa3,wa4)
+     *                 ipvt,qtf,wa1,wa2,wa3,wa4,upper)
       integer m,n,maxfev,mode,nprint,info,nfev,ldfjac
       integer ipvt(n)
       double precision ftol,xtol,gtol,epsfcn,factor
       double precision x(n),fvec(m),diag(n),fjac(ldfjac,n),qtf(n),
-     *                 wa1(n),wa2(n),wa3(n),wa4(m)
+     *                 wa1(n),wa2(n),wa3(n),wa4(m),upper(n)
       external fcn
 c     **********
 c
@@ -235,7 +235,8 @@ c
 c        calculate the jacobian matrix.
 c
          iflag = 2
-         call fdjac2(fcn,m,n,x,fvec,fjac,ldfjac,iflag,epsfcn,wa4)
+         call fdjac2(fcn,m,n,x,fvec,fjac,ldfjac,iflag,epsfcn,wa4,
+     *               upper)
          nfev = nfev + n
          if (iflag .lt. 0) go to 300
 c

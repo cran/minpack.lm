@@ -1,7 +1,8 @@
-      subroutine fdjac2(fcn,m,n,x,fvec,fjac,ldfjac,iflag,epsfcn,wa)
+      subroutine fdjac2(fcn,m,n,x,fvec,fjac,ldfjac,iflag,epsfcn,wa,
+     *                  upper)
       integer m,n,ldfjac,iflag
       double precision epsfcn
-      double precision x(n),fvec(m),fjac(ldfjac,n),wa(m)
+      double precision x(n),fvec(m),fjac(ldfjac,n),wa(m),upper(n)
 c     **********
 c
 c     subroutine fdjac2
@@ -91,6 +92,9 @@ c
          temp = x(j)
          h = eps*dabs(temp)
          if (h .eq. zero) h = eps
+c        minpack.lm: backward difference if the forward step would
+c        leave the box (the step would be clamped, giving a zero column)
+         if (temp + h .gt. upper(j)) h = -h
          x(j) = temp + h
          call fcn(m,n,x,wa,iflag)
          if (iflag .lt. 0) go to 30

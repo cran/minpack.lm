@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+
+
+
+<title>Validation of minpack.lm</title>
+
+<script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
+// be compatible with the behavior of Pandoc < 2.8).
+document.addEventListener('DOMContentLoaded', function(e) {
+  var hs = document.querySelectorAll("div.section[class*='level'] > :first-child");
+  var i, h, a;
+  for (i = 0; i < hs.length; i++) {
+    h = hs[i];
+    if (!/^h[1-6]$/i.test(h.tagName)) continue;  // it should be a header h1-h6
+    a = h.attributes;
+    while (a.length > 0) h.removeAttribute(a[0].name);
+  }
+});
+</script>
+
+<style type="text/css">
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+span.underline{text-decoration: underline;}
+div.column{display: inline-block; vertical-align: top; width: 50%;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+</style>
+
+
+
+<style type="text/css">
+code {
+white-space: pre;
+}
+.sourceCode {
+overflow: visible;
+}
+</style>
+<style type="text/css" data-origin="pandoc">
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+{ counter-reset: source-line 0; }
+pre.numberSource code > span
+{ position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+{ content: counter(source-line);
+position: relative; left: -1em; text-align: right; vertical-align: baseline;
+border: none; display: inline-block;
+-webkit-touch-callout: none; -webkit-user-select: none;
+-khtml-user-select: none; -moz-user-select: none;
+-ms-user-select: none; user-select: none;
+padding: 0 4px; width: 4em;
+color: #aaaaaa;
+}
+pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa; padding-left: 4px; }
+div.sourceCode
+{ }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+code span.al { color: #ff0000; font-weight: bold; } 
+code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.at { color: #7d9029; } 
+code span.bn { color: #40a070; } 
+code span.bu { color: #008000; } 
+code span.cf { color: #007020; font-weight: bold; } 
+code span.ch { color: #4070a0; } 
+code span.cn { color: #880000; } 
+code span.co { color: #60a0b0; font-style: italic; } 
+code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.do { color: #ba2121; font-style: italic; } 
+code span.dt { color: #902000; } 
+code span.dv { color: #40a070; } 
+code span.er { color: #ff0000; font-weight: bold; } 
+code span.ex { } 
+code span.fl { color: #40a070; } 
+code span.fu { color: #06287e; } 
+code span.im { color: #008000; font-weight: bold; } 
+code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } 
+code span.kw { color: #007020; font-weight: bold; } 
+code span.op { color: #666666; } 
+code span.ot { color: #007020; } 
+code span.pp { color: #bc7a00; } 
+code span.sc { color: #4070a0; } 
+code span.ss { color: #bb6688; } 
+code span.st { color: #4070a0; } 
+code span.va { color: #19177c; } 
+code span.vs { color: #4070a0; } 
+code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } 
+</style>
+<script>
+// apply pandoc div.sourceCode style to pre.sourceCode instead
+(function() {
+  var sheets = document.styleSheets;
+  for (var i = 0; i < sheets.length; i++) {
+    if (sheets[i].ownerNode.dataset["origin"] !== "pandoc") continue;
+    try { var rules = sheets[i].cssRules; } catch (e) { continue; }
+    var j = 0;
+    while (j < rules.length) {
+      var rule = rules[j];
+      // check if there is a div.sourceCode rule
+      if (rule.type !== rule.STYLE_RULE || rule.selectorText !== "div.sourceCode") {
+        j++;
+        continue;
+      }
+      var style = rule.style.cssText;
+      // check if color or background-color is set
+      if (rule.style.color === '' && rule.style.backgroundColor === '') {
+        j++;
+        continue;
+      }
+      // replace div.sourceCode by a pre.sourceCode rule
+      sheets[i].deleteRule(j);
+      sheets[i].insertRule('pre.sourceCode{' + style + '}', j);
+    }
+  }
+})();
+</script>
+
+
+
+
+<style type="text/css">body {
+background-color: #fff;
+margin: 1em auto;
+max-width: 700px;
+overflow: visible;
+padding-left: 2em;
+padding-right: 2em;
+font-family: "Open Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
+font-size: 14px;
+line-height: 1.35;
+}
+#TOC {
+clear: both;
+margin: 0 0 10px 10px;
+padding: 4px;
+width: 400px;
+border: 1px solid #CCCCCC;
+border-radius: 5px;
+background-color: #f6f6f6;
+font-size: 13px;
+line-height: 1.3;
+}
+#TOC .toctitle {
+font-weight: bold;
+font-size: 15px;
+margin-left: 5px;
+}
+#TOC ul {
+padding-left: 40px;
+margin-left: -1.5em;
+margin-top: 5px;
+margin-bottom: 5px;
+}
+#TOC ul ul {
+margin-left: -2em;
+}
+#TOC li {
+line-height: 16px;
+}
+table {
+margin: 1em auto;
+border-width: 1px;
+border-color: #DDDDDD;
+border-style: outset;
+border-collapse: collapse;
+}
+table th {
+border-width: 2px;
+padding: 5px;
+border-style: inset;
+}
+table td {
+border-width: 1px;
+border-style: inset;
+line-height: 18px;
+padding: 5px 5px;
+}
+table, table th, table td {
+border-left-style: none;
+border-right-style: none;
+}
+table thead, table tr.even {
+background-color: #f7f7f7;
+}
+p {
+margin: 0.5em 0;
+}
+blockquote {
+background-color: #f6f6f6;
+padding: 0.25em 0.75em;
+}
+hr {
+border-style: solid;
+border: none;
+border-top: 1px solid #777;
+margin: 28px 0;
+}
+dl {
+margin-left: 0;
+}
+dl dd {
+margin-bottom: 13px;
+margin-left: 13px;
+}
+dl dt {
+font-weight: bold;
+}
+ul {
+margin-top: 0;
+}
+ul li {
+list-style: circle outside;
+}
+ul ul {
+margin-bottom: 0;
+}
+pre, code {
+background-color: #f7f7f7;
+border-radius: 3px;
+color: #333;
+white-space: pre-wrap; 
+}
+pre {
+border-radius: 3px;
+margin: 5px 0px 10px 0px;
+padding: 10px;
+}
+pre:not([class]) {
+background-color: #f7f7f7;
+}
+code {
+font-family: Consolas, Monaco, 'Courier New', monospace;
+font-size: 85%;
+}
+p > code, li > code {
+padding: 2px 0px;
+}
+div.figure {
+text-align: center;
+}
+img {
+background-color: #FFFFFF;
+padding: 2px;
+border: 1px solid #DDDDDD;
+border-radius: 3px;
+border: 1px solid #CCCCCC;
+margin: 0 5px;
+}
+h1 {
+margin-top: 0;
+font-size: 35px;
+line-height: 40px;
+}
+h2 {
+border-bottom: 4px solid #f7f7f7;
+padding-top: 10px;
+padding-bottom: 2px;
+font-size: 145%;
+}
+h3 {
+border-bottom: 2px solid #f7f7f7;
+padding-top: 10px;
+font-size: 120%;
+}
+h4 {
+border-bottom: 1px solid #f7f7f7;
+margin-left: 8px;
+font-size: 105%;
+}
+h5, h6 {
+border-bottom: 1px solid #ccc;
+font-size: 105%;
+}
+a {
+color: #0033dd;
+text-decoration: none;
+}
+a:hover {
+color: #6666ff; }
+a:visited {
+color: #800080; }
+a:visited:hover {
+color: #BB00BB; }
+a[href^="http:"] {
+text-decoration: underline; }
+a[href^="https:"] {
+text-decoration: underline; }
+
+code > span.kw { color: #555; font-weight: bold; } 
+code > span.dt { color: #902000; } 
+code > span.dv { color: #40a070; } 
+code > span.bn { color: #d14; } 
+code > span.fl { color: #d14; } 
+code > span.ch { color: #d14; } 
+code > span.st { color: #d14; } 
+code > span.co { color: #888888; font-style: italic; } 
+code > span.ot { color: #007020; } 
+code > span.al { color: #ff0000; font-weight: bold; } 
+code > span.fu { color: #900; font-weight: bold; } 
+code > span.er { color: #a61717; background-color: #e3d2d2; } 
+</style>
+
+
+
+
+</head>
+
+<body>
+
+
+
+
+<h1 class="title toc-ignore">Validation of minpack.lm</h1>
+<h3 class="subtitle">NIST certified results, agreement with nls(), and
+bounded fits</h3>
+
+
+<div id="TOC">
+<ul>
+<li><a href="#nist-strd-nonlinear-regression-problems" id="toc-nist-strd-nonlinear-regression-problems">1. NIST StRD nonlinear
+regression problems</a>
+<ul>
+<li><a href="#default-and-recommended-control-settings" id="toc-default-and-recommended-control-settings">Default and
+recommended control settings</a></li>
+</ul></li>
+<li><a href="#fits-with-bounds" id="toc-fits-with-bounds">2. Fits with
+bounds</a>
+<ul>
+<li><a href="#inference-with-a-parameter-on-its-bound" id="toc-inference-with-a-parameter-on-its-bound">Inference with a
+parameter on its bound</a></li>
+</ul></li>
+<li><a href="#agreement-with-nls" id="toc-agreement-with-nls">3.
+Agreement with <code>nls()</code></a></li>
+<li><a href="#regression-tests" id="toc-regression-tests">4. Regression
+tests</a></li>
+<li><a href="#reproducing-this-report" id="toc-reproducing-this-report">Reproducing this report</a></li>
+</ul>
+</div>
+
+<p>This document is generated when the package is built, by running the
+same validation as the package’s test suite (<code>tests/</code> in the
+package sources) on the machine that builds it. It was produced with
+<strong>minpack.lm 1.3-0</strong> on R Under development (unstable)
+(2026-11-09 r90863) (x86_64-pc-linux-gnu).</p>
+<p>Accuracy is given as the <strong>log relative error</strong> (LRE)
+used by NIST: the number of correct significant digits of an estimate
+<em>e</em> compared with the certified value <em>c</em>, <span class="math inline">\(\mathrm{LRE} = -\log_{10}(|e - c| / |c|)\)</span>,
+capped at 15.</p>
+<div id="nist-strd-nonlinear-regression-problems" class="section level2">
+<h2>1. NIST StRD nonlinear regression problems</h2>
+<p>The <a href="https://www.itl.nist.gov/div898/strd/nls/nls_main.shtml">NIST
+Statistical Reference Datasets</a> contain 26 nonlinear least-squares
+problems of lower, average and higher difficulty, each with two starting
+vectors (“start 1” far from the solution, “start 2” closer), and
+certified values for the parameters, their standard errors and the
+residual sum of squares (RSS), computed in 128-bit arithmetic. The
+original NIST files are installed with the package
+(<code>system.file(&quot;NIST&quot;, package = &quot;minpack.lm&quot;)</code>); models,
+starting values and certified results are read directly from them.</p>
+<p>Each problem is fitted with <code>nlsLM()</code> <strong>with the
+recommended settings for difficult problems</strong>
+(<code>?nls.lm.control</code>), from both starting vectors:</p>
+<p>The table gives the smallest LRE over all parameters, over all
+standard errors (from <code>summary()</code>), and the LRE of the
+RSS.</p>
+<table>
+<caption>LRE (correct digits) of parameters, standard errors and RSS,
+and iterations, from start 1 and start 2</caption>
+<colgroup>
+<col width="13%" />
+<col width="13%" />
+<col width="5%" />
+<col width="3%" />
+<col width="8%" />
+<col width="6%" />
+<col width="7%" />
+<col width="8%" />
+<col width="8%" />
+<col width="6%" />
+<col width="7%" />
+<col width="8%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Problem</th>
+<th align="left">Difficulty</th>
+<th align="right">n</th>
+<th align="right">p</th>
+<th align="right">coef 1</th>
+<th align="right">SE 1</th>
+<th align="right">RSS 1</th>
+<th align="right">iter 1</th>
+<th align="right">coef 2</th>
+<th align="right">SE 2</th>
+<th align="right">RSS 2</th>
+<th align="right">iter 2</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Chwirut1</td>
+<td align="left">Lower</td>
+<td align="right">214</td>
+<td align="right">3</td>
+<td align="right">7.0</td>
+<td align="right">6.8</td>
+<td align="right">11.4</td>
+<td align="right">9</td>
+<td align="right">7.1</td>
+<td align="right">7.4</td>
+<td align="right">11.4</td>
+<td align="right">6</td>
+</tr>
+<tr class="even">
+<td align="left">Chwirut2</td>
+<td align="left">Lower</td>
+<td align="right">54</td>
+<td align="right">3</td>
+<td align="right">6.2</td>
+<td align="right">6.6</td>
+<td align="right">11.2</td>
+<td align="right">8</td>
+<td align="right">7.2</td>
+<td align="right">7.4</td>
+<td align="right">11.2</td>
+<td align="right">6</td>
+</tr>
+<tr class="odd">
+<td align="left">DanielWood</td>
+<td align="left">Lower</td>
+<td align="right">6</td>
+<td align="right">2</td>
+<td align="right">9.2</td>
+<td align="right">8.1</td>
+<td align="right">11.7</td>
+<td align="right">6</td>
+<td align="right">8.7</td>
+<td align="right">7.5</td>
+<td align="right">11.7</td>
+<td align="right">4</td>
+</tr>
+<tr class="even">
+<td align="left">Gauss1</td>
+<td align="left">Lower</td>
+<td align="right">250</td>
+<td align="right">8</td>
+<td align="right">8.7</td>
+<td align="right">7.7</td>
+<td align="right">11.6</td>
+<td align="right">5</td>
+<td align="right">8.6</td>
+<td align="right">7.7</td>
+<td align="right">11.6</td>
+<td align="right">5</td>
+</tr>
+<tr class="odd">
+<td align="left">Gauss2</td>
+<td align="left">Lower</td>
+<td align="right">250</td>
+<td align="right">8</td>
+<td align="right">8.4</td>
+<td align="right">7.5</td>
+<td align="right">10.6</td>
+<td align="right">5</td>
+<td align="right">8.1</td>
+<td align="right">7.4</td>
+<td align="right">10.6</td>
+<td align="right">5</td>
+</tr>
+<tr class="even">
+<td align="left">Lanczos3</td>
+<td align="left">Lower</td>
+<td align="right">24</td>
+<td align="right">6</td>
+<td align="right">4.9</td>
+<td align="right">4.1</td>
+<td align="right">9.6</td>
+<td align="right">78</td>
+<td align="right">6.9</td>
+<td align="right">4.4</td>
+<td align="right">10.6</td>
+<td align="right">9</td>
+</tr>
+<tr class="odd">
+<td align="left">Misra1a</td>
+<td align="left">Lower</td>
+<td align="right">14</td>
+<td align="right">2</td>
+<td align="right">8.4</td>
+<td align="right">7.0</td>
+<td align="right">10.5</td>
+<td align="right">17</td>
+<td align="right">8.8</td>
+<td align="right">6.7</td>
+<td align="right">10.5</td>
+<td align="right">4</td>
+</tr>
+<tr class="even">
+<td align="left">Misra1b</td>
+<td align="left">Lower</td>
+<td align="right">14</td>
+<td align="right">2</td>
+<td align="right">8.0</td>
+<td align="right">6.5</td>
+<td align="right">11.3</td>
+<td align="right">18</td>
+<td align="right">8.1</td>
+<td align="right">6.5</td>
+<td align="right">11.3</td>
+<td align="right">5</td>
+</tr>
+<tr class="odd">
+<td align="left">ENSO</td>
+<td align="left">Average</td>
+<td align="right">168</td>
+<td align="right">9</td>
+<td align="right">4.1</td>
+<td align="right">5.3</td>
+<td align="right">10.6</td>
+<td align="right">25</td>
+<td align="right">4.2</td>
+<td align="right">5.4</td>
+<td align="right">10.7</td>
+<td align="right">23</td>
+</tr>
+<tr class="even">
+<td align="left">Gauss3</td>
+<td align="left">Average</td>
+<td align="right">250</td>
+<td align="right">8</td>
+<td align="right">8.7</td>
+<td align="right">7.0</td>
+<td align="right">11.0</td>
+<td align="right">6</td>
+<td align="right">7.8</td>
+<td align="right">7.0</td>
+<td align="right">11.0</td>
+<td align="right">6</td>
+</tr>
+<tr class="odd">
+<td align="left">Hahn1</td>
+<td align="left">Average</td>
+<td align="right">236</td>
+<td align="right">7</td>
+<td align="right">7.1</td>
+<td align="right">6.7</td>
+<td align="right">10.6</td>
+<td align="right">11</td>
+<td align="right">6.1</td>
+<td align="right">6.6</td>
+<td align="right">10.6</td>
+<td align="right">11</td>
+</tr>
+<tr class="even">
+<td align="left">Kirby2</td>
+<td align="left">Average</td>
+<td align="right">151</td>
+<td align="right">5</td>
+<td align="right">6.9</td>
+<td align="right">6.8</td>
+<td align="right">11.6</td>
+<td align="right">8</td>
+<td align="right">7.0</td>
+<td align="right">7.0</td>
+<td align="right">11.6</td>
+<td align="right">6</td>
+</tr>
+<tr class="odd">
+<td align="left">Lanczos1</td>
+<td align="left">Average</td>
+<td align="right">24</td>
+<td align="right">6</td>
+<td align="right">10.6</td>
+<td align="right">3.3</td>
+<td align="right">2.9</td>
+<td align="right">72</td>
+<td align="right">10.6</td>
+<td align="right">3.1</td>
+<td align="right">2.8</td>
+<td align="right">8</td>
+</tr>
+<tr class="even">
+<td align="left">Lanczos2</td>
+<td align="left">Average</td>
+<td align="right">24</td>
+<td align="right">6</td>
+<td align="right">5.8</td>
+<td align="right">4.3</td>
+<td align="right">8.6</td>
+<td align="right">77</td>
+<td align="right">5.5</td>
+<td align="right">5.0</td>
+<td align="right">7.9</td>
+<td align="right">8</td>
+</tr>
+<tr class="odd">
+<td align="left">MGH17</td>
+<td align="left">Average</td>
+<td align="right">33</td>
+<td align="right">5</td>
+<td align="right">6.2</td>
+<td align="right">5.7</td>
+<td align="right">11.6</td>
+<td align="right">616</td>
+<td align="right">6.2</td>
+<td align="right">5.8</td>
+<td align="right">11.6</td>
+<td align="right">16</td>
+</tr>
+<tr class="even">
+<td align="left">Misra1c</td>
+<td align="left">Average</td>
+<td align="right">14</td>
+<td align="right">2</td>
+<td align="right">8.0</td>
+<td align="right">6.7</td>
+<td align="right">11.2</td>
+<td align="right">6</td>
+<td align="right">8.0</td>
+<td align="right">6.2</td>
+<td align="right">11.1</td>
+<td align="right">5</td>
+</tr>
+<tr class="odd">
+<td align="left">Misra1d</td>
+<td align="left">Average</td>
+<td align="right">14</td>
+<td align="right">2</td>
+<td align="right">8.6</td>
+<td align="right">7.4</td>
+<td align="right">11.2</td>
+<td align="right">7</td>
+<td align="right">8.8</td>
+<td align="right">7.2</td>
+<td align="right">11.2</td>
+<td align="right">4</td>
+</tr>
+<tr class="even">
+<td align="left">Nelson</td>
+<td align="left">Average</td>
+<td align="right">128</td>
+<td align="right">3</td>
+<td align="right">6.1</td>
+<td align="right">6.0</td>
+<td align="right">10.9</td>
+<td align="right">56</td>
+<td align="right">6.1</td>
+<td align="right">6.2</td>
+<td align="right">10.9</td>
+<td align="right">12</td>
+</tr>
+<tr class="odd">
+<td align="left">Roszman1</td>
+<td align="left">Average</td>
+<td align="right">25</td>
+<td align="right">4</td>
+<td align="right">7.8</td>
+<td align="right">6.8</td>
+<td align="right">12.2</td>
+<td align="right">5</td>
+<td align="right">6.5</td>
+<td align="right">6.7</td>
+<td align="right">12.2</td>
+<td align="right">4</td>
+</tr>
+<tr class="even">
+<td align="left">Bennett5</td>
+<td align="left">Higher</td>
+<td align="right">154</td>
+<td align="right">3</td>
+<td align="right">5.6</td>
+<td align="right">4.9</td>
+<td align="right">11.5</td>
+<td align="right">748</td>
+<td align="right">5.8</td>
+<td align="right">5.2</td>
+<td align="right">11.3</td>
+<td align="right">198</td>
+</tr>
+<tr class="odd">
+<td align="left">Eckerle4</td>
+<td align="left">Higher</td>
+<td align="right">35</td>
+<td align="right">3</td>
+<td align="right">8.5</td>
+<td align="right">7.8</td>
+<td align="right">10.7</td>
+<td align="right">16</td>
+<td align="right">8.3</td>
+<td align="right">7.8</td>
+<td align="right">10.7</td>
+<td align="right">7</td>
+</tr>
+<tr class="even">
+<td align="left">MGH09</td>
+<td align="left">Higher</td>
+<td align="right">11</td>
+<td align="right">4</td>
+<td align="right">5.1</td>
+<td align="right">5.2</td>
+<td align="right">10.9</td>
+<td align="right">345</td>
+<td align="right">5.2</td>
+<td align="right">5.3</td>
+<td align="right">11.1</td>
+<td align="right">22</td>
+</tr>
+<tr class="odd">
+<td align="left">MGH10</td>
+<td align="left">Higher</td>
+<td align="right">16</td>
+<td align="right">3</td>
+<td align="right">6.7</td>
+<td align="right">5.6</td>
+<td align="right">11.6</td>
+<td align="right">244</td>
+<td align="right">7.5</td>
+<td align="right">5.7</td>
+<td align="right">11.7</td>
+<td align="right">116</td>
+</tr>
+<tr class="even">
+<td align="left">Ratkowsky2</td>
+<td align="left">Higher</td>
+<td align="right">9</td>
+<td align="right">3</td>
+<td align="right">8.0</td>
+<td align="right">7.5</td>
+<td align="right">11.8</td>
+<td align="right">9</td>
+<td align="right">8.5</td>
+<td align="right">7.3</td>
+<td align="right">11.9</td>
+<td align="right">6</td>
+</tr>
+<tr class="odd">
+<td align="left">Ratkowsky3</td>
+<td align="left">Higher</td>
+<td align="right">15</td>
+<td align="right">4</td>
+<td align="right">6.2</td>
+<td align="right">6.3</td>
+<td align="right">11.5</td>
+<td align="right">20</td>
+<td align="right">6.2</td>
+<td align="right">6.2</td>
+<td align="right">11.4</td>
+<td align="right">8</td>
+</tr>
+<tr class="even">
+<td align="left">Thurber</td>
+<td align="left">Higher</td>
+<td align="right">37</td>
+<td align="right">7</td>
+<td align="right">5.7</td>
+<td align="right">5.0</td>
+<td align="right">11.0</td>
+<td align="right">34</td>
+<td align="right">5.6</td>
+<td align="right">4.9</td>
+<td align="right">10.8</td>
+<td align="right">23</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Result:</strong> 52 of 52 fits reproduce all certified
+parameters to at least 4 significant digits (smallest: 4.1), the
+standard errors to at least 4.1 digits and the RSS to at least 7.9
+digits (Lanczos1 excluded: its data are exact, with certified RSS
+1.4e-25, so standard errors and RSS are at the level of rounding error).
+0 fit(s) gave a warning.</p>
+<div id="default-and-recommended-control-settings" class="section level3">
+<h3>Default and recommended control settings</h3>
+<p>The defaults of <code>nls.lm.control()</code> are those of MINPACK
+(and of all versions of the package). They are kept for backward
+compatibility, but stop many hard problems too early:</p>
+<table>
+<caption>Accuracy of the 52 NIST fits</caption>
+<colgroup>
+<col width="53%" />
+<col width="9%" />
+<col width="8%" />
+<col width="8%" />
+<col width="20%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Settings</th>
+<th align="right">&gt;= 4 digits</th>
+<th align="right">2-4 digits</th>
+<th align="right">&lt; 2 digits</th>
+<th align="right">inaccurate and not warned</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">default: ftol = ptol = 1.5e-8, maxiter = 50, maxfev =
+100 (p+1)</td>
+<td align="right">39</td>
+<td align="right">3</td>
+<td align="right">10</td>
+<td align="right">0</td>
+</tr>
+<tr class="even">
+<td align="left">recommended: ftol = ptol = 1e-10, maxiter = 1000,
+maxfev = 1000 (p+1)</td>
+<td align="right">52</td>
+<td align="right">0</td>
+<td align="right">0</td>
+<td align="right">0</td>
+</tr>
+</tbody>
+</table>
+<p>For difficult problems, or when a fit stops at
+<code>maxiter</code>/<code>maxfev</code>, the recommended settings
+should be used; see <code>?nls.lm.control</code>.</p>
+</div>
+</div>
+<div id="fits-with-bounds" class="section level2">
+<h2>2. Fits with bounds</h2>
+<p><code>nls.lm</code> enforces <code>lower</code>/<code>upper</code> by
+moving parameters onto the bounds. This can stop the iteration before
+the free parameters are optimal, and a parameter started on its upper
+bound cannot leave it (the forward finite-difference step is clamped).
+With the control element <code>legacy = FALSE</code> (new in version
+1.3-1, e.g. <code>control = list(legacy = FALSE)</code>),
+<code>nlsLM()</code> refines such fits so that the free parameters are
+optimal given the bounded ones, and finite differences step backwards at
+an upper bound. The default <code>legacy = TRUE</code> keeps the results
+of earlier versions, on which other packages rely.</p>
+<p>To test this, every parameter of every NIST problem was given in turn
+a lower bound 10 % above its certified value, so that the certified
+solution is excluded and the bound must be active at the solution. The
+fit is started from the certified values (with the bounded parameter on
+its bound) and compared with <code>nls(algorithm = &quot;port&quot;)</code>, which
+handles bounds with a different algorithm (PORT library). A correct
+result has an RSS no larger than port’s.</p>
+<table>
+<caption>nlsLM(control = list(legacy = FALSE)) with an active lower
+bound compared with nls(algorithm = “port”)</caption>
+<colgroup>
+<col width="10%" />
+<col width="11%" />
+<col width="32%" />
+<col width="17%" />
+<col width="15%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Problem</th>
+<th align="right">bounded fits</th>
+<th align="right">RSS vs port (max. rel. difference)</th>
+<th align="right">no worse than port</th>
+<th align="right">legacy: no worse</th>
+<th align="right">bound flagged</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Chwirut1</td>
+<td align="right">3</td>
+<td align="right">4.7e-15</td>
+<td align="right">3/3</td>
+<td align="right">0/3</td>
+<td align="right">3/3</td>
+</tr>
+<tr class="even">
+<td align="left">Chwirut2</td>
+<td align="right">3</td>
+<td align="right">1.5e-14</td>
+<td align="right">3/3</td>
+<td align="right">0/3</td>
+<td align="right">3/3</td>
+</tr>
+<tr class="odd">
+<td align="left">DanielWood</td>
+<td align="right">2</td>
+<td align="right">2.5e-15</td>
+<td align="right">2/2</td>
+<td align="right">0/2</td>
+<td align="right">2/2</td>
+</tr>
+<tr class="even">
+<td align="left">Gauss1</td>
+<td align="right">8</td>
+<td align="right">2.1e-11</td>
+<td align="right">8/8</td>
+<td align="right">0/8</td>
+<td align="right">8/8</td>
+</tr>
+<tr class="odd">
+<td align="left">Gauss2</td>
+<td align="right">8</td>
+<td align="right">1.2e-11</td>
+<td align="right">8/8</td>
+<td align="right">0/8</td>
+<td align="right">8/8</td>
+</tr>
+<tr class="even">
+<td align="left">Lanczos3</td>
+<td align="right">6</td>
+<td align="right">6.0e-11</td>
+<td align="right">6/6</td>
+<td align="right">0/6</td>
+<td align="right">6/6</td>
+</tr>
+<tr class="odd">
+<td align="left">Misra1a</td>
+<td align="right">2</td>
+<td align="right">1.3e-14</td>
+<td align="right">2/2</td>
+<td align="right">0/2</td>
+<td align="right">2/2</td>
+</tr>
+<tr class="even">
+<td align="left">Misra1b</td>
+<td align="right">2</td>
+<td align="right">3.4e-14</td>
+<td align="right">2/2</td>
+<td align="right">0/2</td>
+<td align="right">2/2</td>
+</tr>
+<tr class="odd">
+<td align="left">ENSO</td>
+<td align="right">9</td>
+<td align="right">5.1e-12</td>
+<td align="right">9/9</td>
+<td align="right">2/9</td>
+<td align="right">9/9</td>
+</tr>
+<tr class="even">
+<td align="left">Gauss3</td>
+<td align="right">8</td>
+<td align="right">2.8e-13</td>
+<td align="right">8/8</td>
+<td align="right">0/8</td>
+<td align="right">8/8</td>
+</tr>
+<tr class="odd">
+<td align="left">Hahn1</td>
+<td align="right">7</td>
+<td align="right">1.4e-14</td>
+<td align="right">7/7</td>
+<td align="right">0/7</td>
+<td align="right">7/7</td>
+</tr>
+<tr class="even">
+<td align="left">Kirby2</td>
+<td align="right">5</td>
+<td align="right">1.7e-14</td>
+<td align="right">5/5</td>
+<td align="right">0/5</td>
+<td align="right">5/5</td>
+</tr>
+<tr class="odd">
+<td align="left">Lanczos1</td>
+<td align="right">6</td>
+<td align="right">-6.2e-12</td>
+<td align="right">6/6</td>
+<td align="right">0/6</td>
+<td align="right">6/6</td>
+</tr>
+<tr class="even">
+<td align="left">Lanczos2</td>
+<td align="right">6</td>
+<td align="right">9.9e-12</td>
+<td align="right">6/6</td>
+<td align="right">0/6</td>
+<td align="right">6/6</td>
+</tr>
+<tr class="odd">
+<td align="left">MGH17</td>
+<td align="right">5</td>
+<td align="right">6.0e-14</td>
+<td align="right">5/5</td>
+<td align="right">0/5</td>
+<td align="right">5/5</td>
+</tr>
+<tr class="even">
+<td align="left">Misra1c</td>
+<td align="right">2</td>
+<td align="right">-1.0e-14</td>
+<td align="right">2/2</td>
+<td align="right">0/2</td>
+<td align="right">2/2</td>
+</tr>
+<tr class="odd">
+<td align="left">Misra1d</td>
+<td align="right">2</td>
+<td align="right">2.4e-14</td>
+<td align="right">2/2</td>
+<td align="right">0/2</td>
+<td align="right">2/2</td>
+</tr>
+<tr class="even">
+<td align="left">Nelson</td>
+<td align="right">3</td>
+<td align="right">1.2e-13</td>
+<td align="right">3/3</td>
+<td align="right">1/3</td>
+<td align="right">3/3</td>
+</tr>
+<tr class="odd">
+<td align="left">Roszman1</td>
+<td align="right">4</td>
+<td align="right">8.7e-15</td>
+<td align="right">4/4</td>
+<td align="right">0/4</td>
+<td align="right">4/4</td>
+</tr>
+<tr class="even">
+<td align="left">Bennett5</td>
+<td align="right">3</td>
+<td align="right">-3.1e-13</td>
+<td align="right">3/3</td>
+<td align="right">1/3</td>
+<td align="right">3/3</td>
+</tr>
+<tr class="odd">
+<td align="left">Eckerle4</td>
+<td align="right">3</td>
+<td align="right">1.1e-13</td>
+<td align="right">3/3</td>
+<td align="right">0/3</td>
+<td align="right">3/3</td>
+</tr>
+<tr class="even">
+<td align="left">MGH09</td>
+<td align="right">4</td>
+<td align="right">6.7e-12</td>
+<td align="right">4/4</td>
+<td align="right">0/4</td>
+<td align="right">4/4</td>
+</tr>
+<tr class="odd">
+<td align="left">MGH10</td>
+<td align="right">3</td>
+<td align="right">1.4e-14</td>
+<td align="right">3/3</td>
+<td align="right">0/3</td>
+<td align="right">3/3</td>
+</tr>
+<tr class="even">
+<td align="left">Ratkowsky2</td>
+<td align="right">3</td>
+<td align="right">8.7e-16</td>
+<td align="right">3/3</td>
+<td align="right">0/3</td>
+<td align="right">3/3</td>
+</tr>
+<tr class="odd">
+<td align="left">Ratkowsky3</td>
+<td align="right">4</td>
+<td align="right">-2.8e-14</td>
+<td align="right">4/4</td>
+<td align="right">0/4</td>
+<td align="right">4/4</td>
+</tr>
+<tr class="even">
+<td align="left">Thurber</td>
+<td align="right">7</td>
+<td align="right">2.9e-11</td>
+<td align="right">7/7</td>
+<td align="right">0/7</td>
+<td align="right">7/7</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Result:</strong> with <code>legacy = FALSE</code>, in 118 of
+118 bounded fits the RSS of <code>nlsLM()</code> is at most that of
+<code>port</code> (relative tolerance 10<sup>-6</sup>), and the bound is
+reported in <code>atBound</code> in 118 cases. With the default
+<code>legacy = TRUE</code> (the algorithm of version 1.2-4), this holds
+in only 4 fits; the RSS is up to 1e+04 times larger than port’s.
+<strong>For bounded fits, <code>legacy = FALSE</code> is
+recommended.</strong></p>
+<div id="inference-with-a-parameter-on-its-bound" class="section level3">
+<h3>Inference with a parameter on its bound</h3>
+<p>By default, the inference of a bounded fit is computed as if all
+parameters were free (as in earlier versions); with
+<code>legacy = FALSE</code>, parameters on a bound are reported in
+<code>atBound</code>. With the control element
+<code>fixAtBound = TRUE</code> (which implies
+<code>legacy = FALSE</code>), a parameter that ends on a bound is
+treated as fixed: it gets no standard error and does not count as an
+estimated parameter. The result equals a fit in which the parameter is
+replaced by a constant:</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a>Treated <span class="ot">&lt;-</span> Puromycin[Puromycin<span class="sc">$</span>state <span class="sc">==</span> <span class="st">&quot;treated&quot;</span>, ]</span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">nlsLM</span>(rate <span class="sc">~</span> Vm <span class="sc">*</span> conc<span class="sc">/</span>(K <span class="sc">+</span> conc), <span class="at">data =</span> Treated,</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a>             <span class="at">start =</span> <span class="fu">list</span>(<span class="at">Vm =</span> <span class="dv">200</span>, <span class="at">K =</span> <span class="fl">0.1</span>), <span class="at">lower =</span> <span class="fu">c</span>(<span class="at">K =</span> <span class="fl">0.08</span>),</span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a>             <span class="at">control =</span> <span class="fu">list</span>(<span class="at">fixAtBound =</span> <span class="cn">TRUE</span>))</span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="fu">summary</span>(fit)</span></code></pre></div>
+<pre><code>
+Formula: rate ~ Vm * conc/(K + conc)
+
+Parameters:
+   Estimate Std. Error t value Pr(&gt;|t|)    
+Vm  222.276      5.037   44.13 9.88e-14 ***
+K     0.080         NA      NA       NA    
+---
+Signif. codes:  0 &#39;***&#39; 0.001 &#39;**&#39; 0.01 &#39;*&#39; 0.05 &#39;.&#39; 0.1 &#39; &#39; 1
+
+Residual standard error: 11.77 on 11 degrees of freedom
+
+Number of iterations to convergence: 26 
+Achieved convergence tolerance: 2.219e-10
+
+Parameter(s) at bound, treated as fixed: K (lower) </code></pre>
+<div class="sourceCode" id="cb3"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" tabindex="-1"></a><span class="do">## the same model with K = 0.08 as a constant</span></span>
+<span id="cb3-2"><a href="#cb3-2" tabindex="-1"></a><span class="fu">summary</span>(<span class="fu">nls</span>(rate <span class="sc">~</span> Vm <span class="sc">*</span> conc<span class="sc">/</span>(<span class="fl">0.08</span> <span class="sc">+</span> conc), <span class="at">data =</span> Treated, <span class="at">start =</span> <span class="fu">list</span>(<span class="at">Vm =</span> <span class="dv">200</span>)))<span class="sc">$</span>coefficients</span></code></pre></div>
+<pre><code>   Estimate Std. Error t value    Pr(&gt;|t|)
+Vm 222.2759   5.037288 44.1261 9.88493e-14</code></pre>
+</div>
+</div>
+<div id="agreement-with-nls" class="section level2">
+<h2>3. Agreement with <code>nls()</code></h2>
+<p><code>nlsLM()</code> returns objects of class <code>&quot;nls&quot;</code>, so
+the accessory functions of <code>nls()</code> apply. Each of them was
+applied to <code>nls()</code> and <code>nlsLM()</code> fits of five
+kinds of model, and the results compared (relative tolerance
+10<sup>-4</sup>, as the Gauss-Newton and Levenberg-Marquardt iterations
+stop at slightly different points).</p>
+<table>
+<caption>✓: nlsLM() result equals the nls() result</caption>
+<colgroup>
+<col width="27%" />
+<col width="11%" />
+<col width="11%" />
+<col width="14%" />
+<col width="13%" />
+<col width="21%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Function</th>
+<th align="center">plain</th>
+<th align="center">weighted</th>
+<th align="center">na.exclude</th>
+<th align="center">selfStart</th>
+<th align="center">vector parameter</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">coef</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">vcov</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">deviance</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">df.residual</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">fitted</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">residuals</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">logLik</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">AIC</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">BIC</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">nobs</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">weights</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">predict</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">predict(newdata)</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">summary (coefficients)</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">summary (sigma)</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">summary (correlation)</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">confint (profile)</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">confint.default</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">profile</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="even">
+<td align="left">update</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+<tr class="odd">
+<td align="left">hatvalues</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+<td align="center">✓</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Result:</strong> 105 of 105 comparisons agree.</p>
+</div>
+<div id="regression-tests" class="section level2">
+<h2>4. Regression tests</h2>
+<p>The test suite also contains one test for each bug fixed in version
+1.3-1 (listed in the package <code>NEWS</code>), tests of the low-level
+function <code>nls.lm()</code> and of the weighting helper
+<code>wfct()</code>. It runs with every <code>R CMD check</code>, on
+CRAN for all platforms.</p>
+</div>
+<div id="reproducing-this-report" class="section level2">
+<h2>Reproducing this report</h2>
+<p>All code is in the vignette source,
+<code>system.file(&quot;doc&quot;, &quot;validation.Rmd&quot;, package = &quot;minpack.lm&quot;)</code>,
+and can be run on any machine. In particular the NIST problems can be
+fitted directly:</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode r"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" tabindex="-1"></a><span class="fu">source</span>(<span class="fu">system.file</span>(<span class="st">&quot;NIST&quot;</span>, <span class="st">&quot;read_strd.R&quot;</span>, <span class="at">package =</span> <span class="st">&quot;minpack.lm&quot;</span>))</span>
+<span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>p <span class="ot">&lt;-</span> <span class="fu">read_strd</span>(<span class="fu">system.file</span>(<span class="st">&quot;NIST&quot;</span>, <span class="st">&quot;MGH09.dat&quot;</span>, <span class="at">package =</span> <span class="st">&quot;minpack.lm&quot;</span>))</span>
+<span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">nlsLM</span>(p<span class="sc">$</span>formula, <span class="at">data =</span> p<span class="sc">$</span>data, <span class="at">start =</span> <span class="fu">as.list</span>(p<span class="sc">$</span>start[[<span class="dv">1</span>]]))</span>
+<span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">estimate =</span> <span class="fu">coef</span>(fit), <span class="at">certified =</span> p<span class="sc">$</span>certified)</span></code></pre></div>
+<pre><code>minpack.lm 1.3-0, R Under development (unstable) (2026-11-09 r90863), x86_64-pc-linux-gnu</code></pre>
+<pre><code>BLAS: /usr/local/lib/R/lib/libRblas.so </code></pre>
+</div>
+
+
+
+<!-- code folding -->
+
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

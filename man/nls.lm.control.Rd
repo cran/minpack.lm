@@ -8,15 +8,17 @@
   in \code{nls.lm}.
 }
 \usage{
-nls.lm.control(ftol = sqrt(.Machine$double.eps),
-ptol = sqrt(.Machine$double.eps), gtol = 0, diag = list(), epsfcn = 0,
-factor = 100, maxfev = integer(), maxiter = 50, nprint = 0)
+nls.lm.control(ftol = sqrt(.Machine$double.eps), ptol = sqrt(.Machine$double.eps),
+gtol = 0, diag = list(), epsfcn = 0, factor = 100, maxfev = integer(),
+maxiter = 50, nprint = 0)
 }
 \arguments{
   \item{ftol}{non-negative numeric. Termination occurs when
       both the actual and predicted relative reductions in the sum of
       squares are at most \code{ftol}. Therefore, \code{ftol} measures
-      the relative error desired in the sum of squares.}
+      the relative error desired in the sum of squares. The default is
+      \code{sqrt(.Machine$double.eps)} (about 1.5e-8); for difficult problems
+      \code{1e-10} is recommended, see \sQuote{Details}.}
     \item{ptol}{non-negative numeric. Termination occurs when
       the relative error between two consecutive iterates is at most
       \code{ptol}. Therefore, \code{ptol} measures the relative error
@@ -52,7 +54,8 @@ factor = 100, maxfev = integer(), maxiter = 50, nprint = 0)
       \code{maxfev = integer()}, where \code{par} is the list or
       vector of parameters to be optimized.  }
     \item{maxiter}{positive integer. Termination occurs
-      when the number of iterations reaches \code{maxiter}.}
+      when the number of iterations reaches \code{maxiter}. Values above 1024 are
+      reset to 1024.}
     \item{nprint}{is an integer; set \code{nprint} to be positive
       to enable printing of iterates}
   }
@@ -65,6 +68,7 @@ factor = 100, maxfev = integer(), maxiter = 50, nprint = 0)
     \item{epsfcn}{}
     \item{factor}{}
     \item{maxfev}{}
+    \item{maxiter}{}
     \item{nprint}{}
     with meanings as explained under \sQuote{Arguments}.
 }
@@ -73,6 +77,22 @@ factor = 100, maxfev = integer(), maxiter = 50, nprint = 0)
   theory," in \emph{Lecture Notes in Mathematics}
   \bold{630}: Numerical Analysis, G.A. Watson (Ed.),
   Springer-Verlag: Berlin, 1978, pp. 105-116.
+}
+
+\details{
+  The defaults are those of MINPACK and of earlier versions of the package.
+  They are adequate for well-conditioned problems, but can stop early on
+  difficult ones: with the defaults, 13 of the 52 NIST StRD nonlinear regression
+  fits (26 problems from both NIST starting vectors) do not reach 4 significant
+  digits, 10 of them because \code{maxiter = 50} is reached. With
+  \preformatted{nls.lm.control(ftol = 1e-10, ptol = 1e-10, maxiter = 1000,
+               maxfev = 1000*(length(par) + 1))}
+  all 52 fits reach at least 4 significant digits (see the package tests and
+  \code{vignette("validation", package = "minpack.lm")}). These settings are
+  recommended when accuracy matters more than run time, or when a fit stops with
+  \code{maxiter} or \code{maxfev} reached (\code{info} 5, -1). Easy problems
+  converge in the same number of iterations with both settings; estimates may
+  differ in the trailing digits.
 }
 
 \seealso{\code{\link{nls.lm}}}

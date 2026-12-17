@@ -20,14 +20,23 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
    \code{-Inf}. }
  \item{upper}{A numeric vector of upper bounds on each parameter. If
    not given, the default upper bound for each parameter is set to
-   \code{Inf}. }
+   \code{Inf}. \code{NA} in \code{lower} or \code{upper} means no bound.
+   A parameter whose lower bound is larger than its upper bound is held at the
+   upper bound, with a warning. Starting values outside the bounds are moved
+   onto the bounds. }
  \item{fn}{A function that returns a vector of residuals, the sum square
    of which is to be minimized.  The first argument of \code{fn} must be
    \code{par}. }
  \item{jac}{A function to return the Jacobian for the \code{fn} function.}
  \item{control}{
     An optional list of control settings.  See \code{\link{nls.lm.control}} for
-    the names of the settable control values and their effect.
+    the names of the settable control values and their effect. One further element is read
+    (it is not an argument of \code{nls.lm.control}): \code{backdiff}, logical, default
+    \code{FALSE}. If \code{TRUE}, finite differences (used if \code{jac} is \code{NULL}) step
+    backwards where the forward step would cross \code{upper}; otherwise the step is clamped onto
+    the bound, the Jacobian column is wrong (zero for a parameter on its upper bound), and such a
+    parameter cannot leave the bound (as in earlier versions). Example:
+    \code{control = c(nls.lm.control(), backdiff = TRUE)}.
 }
  \item{\dots}{Further arguments to be passed to \code{fn} and \code{jac}.}
 }
@@ -40,10 +49,9 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
        length(\code{fn}(\code{par}, \dots)) * length(\code{par})}.
 
   The \code{control} argument is a list;  see \code{\link{nls.lm.control}} for
-    details.
+    details.\cr
  
-    \bold{Successful completion.}\cr
-    \cr
+    \bold{Successful completion:}\cr
     The accuracy of \code{nls.lm} is controlled by the convergence
     parameters \code{ftol}, \code{ptol}, and \code{gtol}. These
     parameters are used in tests which make three types of comparisons
@@ -69,9 +77,9 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
     with \code{ftol} \eqn{\simeq 10^{-k}}{~ 10^(-k)}, then the final
     residual norm \eqn{|fvec|} has \eqn{k} significant decimal digits
     and \code{info} is set to 1 (or to 3 if the second test is also
-    satisfied). Unless high precision solutions are required, the
-    recommended value for \code{ftol} is the square root of the machine
-    precision.\cr
+    satisfied). MINPACK recommends the square root of the machine
+    precision (the default) unless high precision solutions are required, for
+    which \code{1e-10} is recommended, see \code{\link{nls.lm.control}}.\cr
     \cr
     \emph{Second convergence test.}\cr
     If \eqn{D} is the diagonal matrix whose entries are defined by the
@@ -85,9 +93,9 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
 	satisfied). There is a danger that the smaller components of
 	\eqn{(D\,par)}{D*par} may have large relative errors, but if
 	\code{diag} is internally set, then the accuracy of the components
-	of \eqn{par} is usually related to their sensitivity. Unless high
-	precision solutions are required, the recommended value for
-	\code{ptol} is the square root of the machine precision.\cr
+	of \eqn{par} is usually related to their sensitivity. MINPACK recommends
+	the square root of the machine precision (the default) unless high precision
+	solutions are required, for which \code{1e-10} is recommended.\cr
 	\cr
 	\emph{Third convergence test.}\cr
     This test is satisfied when the cosine of the angle between the
@@ -100,8 +108,7 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
     4) should be examined carefully. The recommended value for
     \code{gtol} is zero.\cr
     \cr
-  \bold{Unsuccessful completion.}\cr
-    \cr
+  \bold{Unsuccessful completion:}\cr
     Unsuccessful termination of \code{nls.lm} can be due to improper
     input parameters, arithmetic interrupts, an excessive number of
     function evaluations, or an excessive number of iterations. \cr
@@ -120,8 +127,9 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
     \code{nls.lm} with a smaller value of \code{factor}.\cr
     \cr
     \emph{Excessive number of function evaluations.}\cr
-    A reasonable value for \code{maxfev} is \eqn{100\cdot
-    (length(\code{par}) + 1)}{100*(length(\code{par}) + 1)}. If the
+    The default is \eqn{100\cdot(length(\code{par}) + 1)}{100*(length(\code{par}) + 1)};
+    for difficult problems \eqn{1000\cdot
+    (length(\code{par}) + 1)}{1000*(length(\code{par}) + 1)} is recommended. If the
     number of calls to \code{fn} reaches \code{maxfev}, then this
     indicates that the routine is converging very slowly as measured
     by the progress of \eqn{fvec} and \code{info} is set to 5. In this
@@ -138,7 +146,66 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
     \code{\link{confint}},
     and \code{\link{vcov}}.
 
-  }
+\bold{Levenberg-Marquardt compared with Gauss-Newton:}\cr
+  Both algorithms minimise the residual sum of squares
+  \eqn{S(\theta) = \sum_i r_i(\theta)^2}{S(theta) = sum(r(theta)^2)}
+  iteratively, by replacing the residuals near the current parameters
+  \eqn{\theta}{theta} with their linear approximation
+  \eqn{r(\theta + \delta) \approx r(\theta) + J\delta}{r(theta + delta) ~ r(theta) + J delta},
+  where \eqn{J} is the Jacobian (the matrix of derivatives of the residuals
+  with respect to the parameters). They differ in how the step
+  \eqn{\delta}{delta} is chosen.
+
+  \emph{Gauss-Newton}, used by \code{\link{nls}} (default algorithm), takes
+  the step that minimises the linearised sum of squares, i.e. it solves
+  \deqn{J^T J \, \delta = -J^T r.}{J'J delta = -J'r.}
+  Close to the solution this converges fast (quadratically for small
+  residuals). Far from it, the linear approximation can be poor and the full
+  step may increase \eqn{S}; \code{nls} then halves the step, and stops with
+  \sQuote{step factor reduced below minFactor} if that does not help.
+  If \eqn{J} is (nearly) rank deficient at any iterate, e.g. because the
+  starting values are poor or a model term vanishes, \eqn{J^T J}{J'J} cannot
+  be inverted and \code{nls} stops with \sQuote{singular gradient}.
+  Its convergence criterion (relative offset) is also undefined for
+  zero-residual data, which is why \code{nls} fails on artificial data
+  without noise unless \code{scaleOffset} is set in
+  \code{\link{nls.control}}.
+
+  \emph{Levenberg-Marquardt}, used by \code{nls.lm} and
+  \code{\link{nlsLM}}, adds a damping term:
+  \deqn{(J^T J + \lambda D^T D) \, \delta = -J^T r,}{(J'J + lambda D'D) delta = -J'r,}
+  with \eqn{\lambda \ge 0}{lambda >= 0} and a diagonal scaling matrix
+  \eqn{D}. For \eqn{\lambda \to 0}{lambda -> 0} the step is the Gauss-Newton
+  step; for large \eqn{\lambda}{lambda} it is a short step in the
+  direction of steepest descent of \eqn{S}. The system can be solved even
+  when \eqn{J} is rank deficient, and \eqn{\lambda}{lambda} is adapted
+  during the iteration, so the method behaves like steepest descent far from
+  the solution (robust) and like Gauss-Newton near it (fast).
+
+  The MINPACK implementation (\enc{Moré}{More}, 1978) formulates this as a
+  trust-region method: in each iteration \eqn{\lambda}{lambda} is chosen so
+  that the scaled step length \eqn{\|D\delta\|}{||D delta||} does not exceed
+  a bound \eqn{\Delta}{Delta}. The step is accepted only if it reduces
+  \eqn{S}. The ratio of the actual to the predicted reduction then controls
+  \eqn{\Delta}{Delta}: it is enlarged when the linear model predicts well
+  and reduced when it does not. The initial bound is \code{factor} times
+  \eqn{\|D\theta_0\|}{||D theta0||} (see \code{\link{nls.lm.control}}).
+  By default (\code{diag} not given) \eqn{D} contains the column norms of
+  \eqn{J}, which makes the algorithm insensitive to the scaling of the
+  parameters. The linear systems are solved with a QR decomposition of
+  \eqn{J} rather than by forming \eqn{J^T J}{J'J}, which is numerically more
+  accurate.
+
+  In practice this means that Levenberg-Marquardt converges from starting
+  values for which Gauss-Newton fails, and also for zero-residual data.
+  It is still a local method: it finds a local minimum near the starting
+  values, which need not be the global one (try several starting values for
+  difficult models). It also cannot fix a model that is not identifiable at
+  the solution: the standard errors are computed from \eqn{J^T J}{J'J} at the
+  solution, as for \code{nls}, and are unavailable if \eqn{J} is rank
+  deficient there.
+}
+
 \value{
   A list with components:
   \item{par}{The best set of parameters found.}
@@ -149,6 +216,7 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
   \item{info}{\code{info} is an integer code indicating
     the reason for termination.
     \describe{
+      \item{<0}{The number of iterations has reached \code{maxiter}.}
       \item{0}{Improper input parameters.}
     \item{1}{Both actual and predicted relative reductions in the
       sum of squares are at most \code{ftol}.}
@@ -164,7 +232,6 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
       approximate solution \code{par} is possible.}
     \item{8}{\code{gtol} is too small. \code{fvec} is orthogonal to the
       columns of the Jacobian to machine precision.}
-    \item{9}{The number of iterations has reached \code{maxiter}.}
   }}
   \item{message}{character string indicating reason for termination}.
   \item{diag}{The result list of \code{diag}. See \bold{Details}.}
@@ -178,11 +245,24 @@ nls.lm(par, lower=NULL, upper=NULL, fn, jac = NULL,
   theory," in \emph{Lecture Notes in Mathematics}
   \bold{630}: Numerical Analysis, G.A. Watson (Ed.),
   Springer-Verlag: Berlin, 1978, pp. 105-116.
+
+  Levenberg, K. (1944) A method for the solution of certain non-linear
+  problems in least squares. \emph{Quarterly of Applied Mathematics}
+  \bold{2}, 164--168.
+
+  Marquardt, D. W. (1963) An algorithm for least-squares estimation of
+  nonlinear parameters. \emph{Journal of the Society for Industrial and
+  Applied Mathematics} \bold{11}, 431--441.
+
+  Bates, D. M. and Watts, D. G. (1988) \emph{Nonlinear Regression Analysis
+  and Its Applications}, Wiley (Gauss-Newton algorithm and \code{nls}).
 }
 \note{
   The public domain FORTRAN sources of MINPACK package by J.J. Moré,
   implementing the Levenberg-Marquardt algorithm were downloaded from
-  \url{https://netlib.org/minpack/}, and left unchanged. 
+  \url{https://netlib.org/minpack/}. They are unchanged except that, since
+  version 1.3-1, \code{lmdif} and \code{fdjac2} receive the upper bounds,
+  so that finite differences step backwards at an upper bound.
   The contents of this manual page are largely extracted from
   the comments of MINPACK sources.
 }

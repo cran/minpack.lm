@@ -5,10 +5,10 @@
 
 
 /* .Call calls */
-extern SEXP nls_lm(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
+extern SEXP nls_lm(SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP, SEXP);
 
 static const R_CallMethodDef CallEntries[] = {
-    {"nls_lm", (DL_FUNC) &nls_lm, 7},
+    {"nls_lm", (DL_FUNC) &nls_lm, 8},
     {NULL, NULL, 0}
 };
 

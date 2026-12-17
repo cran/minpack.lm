@@ -30,7 +30,8 @@ void F77_NAME(lmdif)(void (*fcn_lmdif)(int *m, int *n, double *par,
                      double *epsfcn, double *diag, int *mode, double *factor,
                      int *nprint, int *info, int *nfev, double *fjac,
                      int *ldfjac, int *ipvt, double *qtf,
-                     double *wa1, double *wa2, double *wa3, double *wa4);
+                     double *wa1, double *wa2, double *wa3, double *wa4,
+                     double *upper);
 void F77_NAME(lmder)(void (*fcn_lmder)(int *m, int *n, double *par, 
 		     double *fvec, double *fjac, int *ldfjac, 
 				       int *iflag),
@@ -52,7 +53,7 @@ double *real_vector(int n);
 int  *int_vector(int n);
 
 SEXP nls_lm(SEXP par_arg, SEXP lower_arg, SEXP upper_arg,
-	    SEXP fn, SEXP jac, SEXP control, SEXP rho);
+	    SEXP fn, SEXP jac, SEXP control, SEXP rho, SEXP fdupper_arg);
 
 extern OptStruct OS;
 

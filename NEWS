@@ -1,3 +1,161 @@
+Version 1.3-0
+
+BACKWARD COMPATIBILITY (defaults as in 1.2-4)
+  o nls.lm.control() defaults stay ftol = ptol = sqrt(.Machine$double.eps),
+    maxiter = 50, maxfev = 100*(length(par)+1). For difficult problems
+    ?nls.lm.control and the new validation vignette recommend ftol = ptol =
+    1e-10, maxiter = 1000, maxfev = 1000*(length(par)+1): with these, all 52
+    NIST StRD fits (26 problems x 2 starting vectors) reach 4 correct digits;
+    with the defaults 39 do.
+  o nlsLM: a singular gradient at the solution returned by nls.lm is an
+    error with the message of 1.2-4 ("singular gradient matrix at initial
+    parameter estimates"), which packages use to detect fits that failed
+    (growthcurver, beezdemand, Luminescence) and match in their tests.
+  o nls.lm/nlsLM: NA in 'lower'/'upper' means no bound (1.2-4 ignored NA
+    bounds in the C code; anabel relies on this). Starting values outside
+    the bounds are moved onto the bounds without a warning, as before.
+  o nls.lm/nlsLM: a parameter whose lower bound is larger than its upper
+    bound is held at the upper bound, as in 1.2-4 (photosynthesis), but now
+    with a warning.
+  o nlsLM: non-convergence with info 5-8 (e.g. maxfev reached) gives no
+    warning, as before; convInfo$isConv is FALSE. nls.lm still warns when
+    maxiter is reached.
+  o nlsLM: named 'lower'/'upper' are matched to 'start' by name only if all
+    names are parameter names; otherwise the names are ignored and the
+    bounds are used by position, as before (FatTailsR names its bounds
+    gmin, kmin, ... for parameters g, k, ...).
+  o nlsLM, default legacy = TRUE: bounded fits use the algorithm of 1.2-4,
+    inference treats all parameters as free (class "nls"), and the object
+    has the components of 1.2-4 (no 'atBound', no 'dataClasses';
+    convInfo$finTol is the default ftol). Luminescence snapshots nlsLM
+    objects and results of bounded fits; mixchar, nls.multstart and tumgr
+    use vcov()/AIC()/logLik() of bounded fits.
+
+BOUNDED FITS: nlsLM(..., control = list(legacy = FALSE))
+  o Active-set refinement: nls.lm enforces 'lower'/'upper' by clamping, so
+    with an active bound the iteration could stop, reporting convergence,
+    before the free parameters were optimal. With legacy = FALSE, nlsLM holds
+    parameters on their bounds, re-optimises the others, pins newly
+    bounded ones, and releases a parameter if moving it inward lowers the
+    RSS. On 118 NIST StRD fits with a bound excluding the certified
+    solution, the default reached a higher RSS than
+    nls(algorithm = "port") in 114 cases (up to 10^4-fold); legacy = FALSE
+    in none.
+  o Backward finite differences at an upper bound (lmdif/fdjac2; in
+    nls.lm with the control element backdiff = TRUE, e.g.
+    control = c(nls.lm.control(), backdiff = TRUE); also in the final
+    nlsModel). With
+    forward differences the step is clamped back onto the bound, the
+    Jacobian column is zero, and a parameter starting on its upper bound
+    can never leave it. Example: FatTailsR::paramkienerX() starts the tail
+    parameter k on its upper bound; with legacy = FALSE the optimum inside
+    the bounds is found (RSS 0.825 -> 0.673 for the ALT data, 17.7 -> 12.7
+    for sunspot in getDSdata()).
+  o Parameters that end on a bound are reported in the component 'atBound'
+    ("lower", "upper" or "" per parameter); 'dataClasses' is stored and
+    convInfo$finTol is the achieved criterion (see BUG FIXES).
+
+NEW FEATURES
+  o nlsLM: with the control element fixAtBound = TRUE (implies legacy = FALSE)
+    parameters that end on a bound are treated as fixed for inference
+    (class c("nlsLM", "nls")): NA standard errors,
+    not counted in the residual df / sigma / logLik / AIC, and vcov, confint,
+    profile and hatvalues refer to the free parameters only. This equals
+    fitting the model with these parameters replaced by constants (stored as
+    component 'freeFit'). New methods for class "nlsLM": print, summary,
+    print.summary, vcov, confint, profile, df.residual, logLik, hatvalues.
+    print() and print(summary()) name the parameters at bounds;
+    convInfo$finTol refers to the free parameters. For vector-valued
+    parameters at a bound a warning says that standard errors are not
+    adjusted.
+  o nlsLM: jac = "auto" uses the analytic "gradient" attribute of selfStart
+    models (e.g. SSlogis) and of functions created with deriv(), instead of
+    finite differences (about 25% faster on large data, same estimates).
+  o nlsLM: vector-valued parameters (e.g. Vm[state]) are supported, as in
+    nls(); before, nlsLM() failed with an error.
+  o nlsLM: the internal nlsModel supports 'scaleOffset' (as nls() since
+    R 4.1.0), e.g. control = c(nls.lm.control(), scaleOffset = 1).
+  o New vignette "Validation of minpack.lm" (vignette("validation",
+    package = "minpack.lm")), computed when the package is built: NIST StRD
+    certified results with the recommended settings, default vs recommended
+    control settings, bounded fits vs nls(algorithm = "port"), agreement of
+    all accessory functions with nls(), an example of inference with a
+    parameter on its bound.
+
+BUG FIXES
+  o nlsLM, legacy = FALSE: finite-difference gradients in the final
+    nlsModel respect 'upper' (backward differences at an active bound)
+    instead of evaluating the model outside the bounds ("Missing value or
+    an infinity produced ...").
+  o nlsLM: 'jac' and anything in '...' were passed on to model.frame(),
+    giving "invalid type (closure) for variable '(jac)'" or "variable
+    lengths differ" with a data frame. Arguments in '...' are now ignored
+    with a warning (they were never used).
+  o nlsLM, legacy = FALSE: convInfo$finTol is the achieved relative-offset
+    convergence criterion, as in nls(); with legacy = TRUE it is the
+    default ftol, as before, whatever 'control' was. For exact
+    (zero-residual) fits it is 0 instead of NaN.
+  o nlsLM: update() lost the user's 'control' and 'trace' (the call stored
+    nls.control()). The stored call now holds the union of the
+    nls.lm.control() and nls.control() settings, so that both update() and
+    profile() work; 'trace' is stored as a logical value.
+  o nlsLM: 'na.action' was always NULL, so na.exclude did not pad
+    residuals()/fitted(). 'dataClasses' (always NULL before) is stored with
+    legacy = FALSE, so that predict() checks variable classes.
+  o nlsLM: model = TRUE returned the model frame including the parameter
+    values; it now returns the data only, as nls().
+  o nlsLM: the left-hand side of the formula was evaluated with nlsLM's own
+    frame as enclosure, so internal objects (e.g. 'n', 'm', 'env') could
+    mask user objects; it is now evaluated in the formula's environment.
+  o nls.lm: 'lower'/'upper' given as lists were read as double vectors by
+    the C code (invalid memory access); they are now coerced to double.
+    A list 'par' with elements of length > 1 is an error (the C code used
+    only the first element).
+  o wfct: used the outermost call on the stack (sys.calls()[[1]]) instead of
+    the nls/nlsLM call, and failed ("subscript out of bounds") when nlsLM()
+    was called inside a function, local(), tryCatch(), knitr, ... It now
+    uses the innermost nls()/nlsLM() call and evaluates data in its frame.
+    'error' weights were assigned to the wrong observations if the
+    predictor was not sorted. New errors: wfct() outside the 'weights'
+    argument of nls()/nlsLM(), and 'error' weights without exactly one
+    predictor variable in 'data'.
+
+DOCUMENTATION
+  o New examples for jac = "auto", named bounds with a parameter at its bound,
+    and vector-valued parameters.
+  o nlsLM.Rd: documents the control elements 'legacy' and 'fixAtBound',
+    'jac = "auto"', matching
+    of named bounds, NA bounds, '...', the bounded-fit refinement and  inference, the singular-gradient
+    error, convInfo$finTol, the stored call/control, 'scaleOffset', and the
+    new value components 'atBound' and 'freeFit'; fixed typos.
+  o nls.lm.control.Rd: recommended settings for difficult problems; 'maxiter'
+    was missing from the list of returned components. nls.lm.Rd: NA bounds,
+    lower > upper, control element 'backdiff', recommended maxfev/ftol/ptol.
+  o nls.lm.Rd: new section explaining Levenberg-Marquardt fitting compared
+    with Gauss-Newton (as used by nls()), with references.
+  o nls.lm.Rd: the 'info' element of the returned object has always been set
+    to -1 if the optimization ended because 'maxiter' was reached, not 9 as
+    the documentation indicated. Fixed the documentation. 
+
+TESTS AND PACKAGING
+  o New test suite in tests/ (base R only; run by R CMD check):
+    - test-NIST-StRD.R: all 26 NIST StRD problems from both starting
+      vectors. With the recommended and with tight settings every fit must
+      reproduce the certified parameters (>= 4 digits); with tight settings
+      also standard errors (>= 3) and RSS (>= 8). With the default settings
+      any inaccurate result must be signalled (warning, error or
+      convInfo$isConv = FALSE). Also checks the model transcription and
+      jac = "auto" with deriv() models.
+    - test-bounds.R: starting on a bound, inference with pinned parameters
+      against nls() with the parameter fixed, several/all parameters pinned,
+      and 118 bounded NIST fits against nls(algorithm = "port").
+    - test-nlsLM-vs-nls.R: all accessory functions on nlsLM fits equal those
+      on nls fits (plain, weighted, na.exclude, selfStart, vector
+      parameters; anova, update).
+    - test-nlsLM-regressions.R (one block per bug fix above, and the
+      backward-compatible behaviour, including the growthcurver case),
+      test-nls.lm.R, test-wfct.R.
+
 Version 1.2-4
   o include R_ext/BLAS.h instead of R_ext/Applic.h in prod.c
 Version 1.2-3
