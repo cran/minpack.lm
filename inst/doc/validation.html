@@ -367,7 +367,7 @@ tests</a></li>
 <p>This document is generated when the package is built, by running the
 same validation as the package’s test suite (<code>tests/</code> in the
 package sources) on the machine that builds it. It was produced with
-<strong>minpack.lm 1.3-0</strong> on R Under development (unstable)
+<strong>minpack.lm 1.3-1</strong> on R Under development (unstable)
 (2026-11-09 r90863) (x86_64-pc-linux-gnu).</p>
 <p>Accuracy is given as the <strong>log relative error</strong> (LRE)
 used by NIST: the number of correct significant digits of an estimate
@@ -1359,7 +1359,7 @@ fitted directly:</p>
 <span id="cb5-2"><a href="#cb5-2" tabindex="-1"></a>p <span class="ot">&lt;-</span> <span class="fu">read_strd</span>(<span class="fu">system.file</span>(<span class="st">&quot;NIST&quot;</span>, <span class="st">&quot;MGH09.dat&quot;</span>, <span class="at">package =</span> <span class="st">&quot;minpack.lm&quot;</span>))</span>
 <span id="cb5-3"><a href="#cb5-3" tabindex="-1"></a>fit <span class="ot">&lt;-</span> <span class="fu">nlsLM</span>(p<span class="sc">$</span>formula, <span class="at">data =</span> p<span class="sc">$</span>data, <span class="at">start =</span> <span class="fu">as.list</span>(p<span class="sc">$</span>start[[<span class="dv">1</span>]]))</span>
 <span id="cb5-4"><a href="#cb5-4" tabindex="-1"></a><span class="fu">rbind</span>(<span class="at">estimate =</span> <span class="fu">coef</span>(fit), <span class="at">certified =</span> p<span class="sc">$</span>certified)</span></code></pre></div>
-<pre><code>minpack.lm 1.3-0, R Under development (unstable) (2026-11-09 r90863), x86_64-pc-linux-gnu</code></pre>
+<pre><code>minpack.lm 1.3-1, R Under development (unstable) (2026-11-09 r90863), x86_64-pc-linux-gnu</code></pre>
 <pre><code>BLAS: /usr/local/lib/R/lib/libRblas.so </code></pre>
 </div>
 

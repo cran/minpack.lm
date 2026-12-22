@@ -110,8 +110,13 @@ nlsModel <- function (form, data, start, wts, upper = NULL)
             rr <- qr.qty(QR, c(resid))
             num <- sum(rr[1L:npar]^2)
             den <- scaleOffset + sum(rr[-(1L:npar)]^2)
-            ## exact (zero-residual) fit: 0/0 -> 0, i.e. converged
-            if (num == 0 && den == 0) return(0)
+            ## exact (zero-residual) fit -> 0, i.e. converged. The residuals
+            ## are then zero only up to rounding, which is platform dependent
+            ## (e.g. FMA on arm64 gives ~1e-15, not 0), and num/den is a
+            ## ratio of rounding errors: compare with the scale of the data.
+            rtol <- 64 * .Machine$double.eps *
+                sqrt(sum((.swts * lhs)^2) + sum((.swts * rhs)^2))
+            if (sqrt(num + den - scaleOffset) <= rtol) return(0)
             sqrt(num / den)
         },
         incr = function() qr.coef(QR, resid),
